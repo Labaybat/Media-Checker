@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>BAYBAT MEDIA — Episode Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#09090c; --surface:#111115; --surface2:#18181e; --border:#1e1e26;
+  --accent:#00e5ff; --warn:#ffcc00; --good:#39ff6a; --red:#ff3d5a;
+  --new:#bf5fff; --text:#e2e2ef; --muted:#44445a;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;min-height:100vh;-webkit-text-size-adjust:100%;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(0,229,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.025) 1px,transparent 1px);
+  background-size:40px 40px;}
+.wrap{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:20px 14px;}
+
+/* ── Header ── */
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:10px;}
+.logo h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(1.2rem,5vw,1.8rem);color:var(--accent);text-shadow:0 0 28px rgba(0,229,255,.4);letter-spacing:-.02em;}
+.logo p{font-size:.58rem;color:var(--muted);letter-spacing:.14em;margin-top:2px;text-transform:uppercase;}
+.hdr-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.pill{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:5px 12px;font-size:.62rem;color:var(--muted);}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;}
+.dot.on{background:var(--good);box-shadow:0 0 8px var(--good);animation:pulse 2s infinite;}
+.dot.err{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ── Buttons ── */
+button{font-family:'DM Mono',monospace;cursor:pointer;transition:all .18s;-webkit-tap-highlight-color:transparent;}
+.btn-p{background:var(--accent);color:var(--bg);border:none;border-radius:8px;padding:9px 18px;font-size:.72rem;font-weight:600;letter-spacing:.03em;}
+.btn-p:hover{opacity:.85;} .btn-p:disabled{opacity:.4;cursor:not-allowed;}
+.btn-g{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:7px 11px;font-size:.65rem;}
+.btn-g:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ── Settings screen ── */
+#settings{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px 24px;max-width:500px;margin:0 auto;}
+#settings h2{font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;color:var(--accent);margin-bottom:6px;}
+#settings .sub{font-size:.65rem;color:var(--muted);margin-bottom:24px;line-height:1.7;}
+.field{margin-bottom:16px;}
+.field label{display:block;font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px;}
+.field input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;color:var(--text);font-family:'DM Mono',monospace;font-size:.75rem;outline:none;transition:border-color .2s;}
+.field input:focus{border-color:var(--accent);}
+.field .hint{font-size:.58rem;color:var(--muted);margin-top:5px;line-height:1.6;}
+.settings-actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;}
+.settings-saved{font-size:.62rem;color:var(--good);margin-top:10px;display:none;}
+
+/* ── Loading ── */
+#loading{text-align:center;padding:60px 20px;}
+.spinner{width:36px;height:36px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 18px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prog-wrap{width:min(260px,80vw);height:3px;background:var(--surface2);border-radius:2px;margin:0 auto 14px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--accent);box-shadow:0 0 10px var(--accent);transition:width .3s;}
+.log-msg{font-size:.66rem;color:var(--muted);min-height:20px;padding:0 20px;}
+
+/* ── Idle ── */
+#idle{text-align:center;padding:60px 20px;}
+#idle .icon{font-size:2.2rem;margin-bottom:12px;}
+#idle h2{font-family:'Syne',sans-serif;font-size:1rem;color:#3a3a50;margin-bottom:6px;}
+#idle p{font-size:.63rem;color:#2a2a38;margin-bottom:20px;line-height:1.7;}
+
+/* ── Error ── */
+.err-box{background:rgba(255,61,90,.06);border:1px solid rgba(255,61,90,.22);border-radius:12px;padding:20px;text-align:center;color:var(--red);font-size:.73rem;line-height:1.8;word-break:break-word;}
+
+/* ── Stats ── */
+#stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:18px;}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 10px;}
+.stat .lbl{font-size:.53rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px;}
+.stat .val{font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;}
+
+/* ── Filters ── */
+#filters{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+.flt{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:5px 10px;font-size:.6rem;letter-spacing:.05em;text-transform:uppercase;}
+.flt:hover,.flt.active{border-color:var(--accent);color:var(--accent);}
+.flt.active-new{border-color:var(--new)!important;color:var(--new)!important;}
+#search{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:7px 11px;color:var(--text);font-family:'DM Mono',monospace;font-size:.68rem;outline:none;width:100%;margin-top:6px;}
+#search:focus{border-color:var(--accent);}
+
+/* ── Legend ── */
+.legend{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px 16px;}
+.leg-section{width:100%;font-size:.6rem;color:var(--text);font-weight:500;margin-bottom:2px;}
+.leg-section:not(:first-child){margin-top:8px;padding-top:8px;border-top:1px solid var(--border);}
+.leg{display:flex;align-items:center;gap:6px;font-size:.6rem;color:var(--muted);}
+.leg-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
+.leg-stripe{width:5px;height:16px;border-radius:2px;flex-shrink:0;}
+
+/* ── Cards ── */
+#list{display:flex;flex-direction:column;gap:7px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:11px;overflow:hidden;animation:fadeUp .25s both;position:relative;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.card-hdr{display:flex;align-items:center;padding:11px 14px 11px 18px;gap:10px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;}
+.card-hdr:active{background:rgba(255,255,255,.02);}
+.thumb{width:36px;height:50px;border-radius:5px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;}
+.thumb-ph{width:36px;height:50px;border-radius:5px;background:var(--surface2);border:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.9rem;}
+.info{flex:1;min-width:0;}
+.info .name{font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.info .meta{font-size:.58rem;color:var(--muted);margin-top:3px;display:flex;gap:7px;flex-wrap:wrap;}
+.badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;max-width:160px;}
+.badge{font-size:.55rem;padding:2px 5px;border-radius:4px;white-space:nowrap;font-family:'DM Mono',monospace;}
+.badge.airing{background:rgba(0,229,255,.1);color:var(--accent);border:1px solid rgba(0,229,255,.25);}
+.badge.gap{background:rgba(255,204,0,.1);color:var(--warn);border:1px solid rgba(255,204,0,.3);}
+.badge.ok{background:rgba(57,255,106,.08);color:var(--good);border:1px solid rgba(57,255,106,.22);}
+.badge.newep{background:rgba(191,95,255,.15);color:var(--new);border:1px solid rgba(191,95,255,.35);}
+.badge.ended{background:rgba(107,107,130,.12);color:var(--muted);border:1px solid var(--border);}
+.badge.oldmiss{background:rgba(255,61,90,.12);color:var(--red);border:1px solid rgba(255,61,90,.3);}
+.chevron{color:var(--muted);font-size:.7rem;transition:transform .2s;margin-left:4px;flex-shrink:0;}
+.card.open .chevron{transform:rotate(180deg);}
+
+/* ── Card body ── */
+.card-body{display:none;border-top:1px solid var(--border);padding:12px 14px 14px;}
+.card.open .card-body{display:block;}
+
+/* ── New banner ── */
+.new-banner{background:rgba(191,95,255,.08);border:1px solid rgba(191,95,255,.25);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:.66rem;color:var(--new);line-height:1.8;}
+.new-banner strong{font-weight:600;}
+.new-ep-row{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap;}
+.new-ep-chip{background:rgba(191,95,255,.12);border:1px solid rgba(191,95,255,.3);color:var(--new);font-size:.58rem;padding:2px 7px;border-radius:4px;line-height:1.6;}
+
+/* ── Seasons ── */
+.season{margin-bottom:14px;}
+.season:last-child{margin-bottom:0;}
+.s-hdr{font-size:.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.s-hdr .s-name{color:var(--text);font-weight:500;font-size:.65rem;}
+.ep-grid{display:flex;flex-wrap:wrap;gap:3px;}
+.ep{width:26px;height:26px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:.58rem;cursor:default;transition:transform .1s;position:relative;}
+.ep:hover{transform:scale(1.25);z-index:5;}
+.ep.have{background:rgba(57,255,106,.14);color:var(--good);border:1px solid rgba(57,255,106,.32);}
+.ep.gapep{background:rgba(255,204,0,.13);color:var(--warn);border:1px solid rgba(255,204,0,.35);}
+.ep.newep{background:rgba(191,95,255,.18);color:var(--new);border:1px solid rgba(191,95,255,.4);animation:glow 2s infinite;}
+.ep.oldmissing{background:rgba(255,61,90,.18);color:#ff6b80;border:1px solid rgba(255,61,90,.45);}
+.ep.future{background:rgba(100,100,130,.09);color:#2a2a38;border:1px solid var(--border);}
+@keyframes glow{0%,100%{box-shadow:none}50%{box-shadow:0 0 8px rgba(191,95,255,.5)}}
+.s-bar{height:2px;background:var(--surface2);border-radius:2px;margin-top:7px;overflow:hidden;}
+.s-bar-fill{height:100%;transition:width .5s;border-radius:2px;}
+
+/* ── Debug ── */
+#debug-panel{background:#0a0a0e;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:14px;max-height:140px;overflow-y:auto;display:none;}
+#debug-panel.show{display:block;}
+.dbg-line{font-size:.58rem;color:var(--muted);line-height:1.7;word-break:break-all;}
+.empty{text-align:center;color:var(--muted);padding:40px 0;font-size:.73rem;}
+.attribution{text-align:center;font-size:.53rem;color:#222;margin-top:28px;padding-top:14px;border-top:1px solid var(--border);}
+
+/* ── Mobile ── */
+@media(max-width:640px){
+  #stats{grid-template-columns:repeat(3,1fr);}
+  .badges{max-width:120px;}
+  .ep{width:24px;height:24px;font-size:.54rem;}
+  #filters{gap:5px;}
+  .flt{padding:4px 8px;font-size:.58rem;}
+  .card-hdr{padding:10px 12px 10px 16px;}
+  #settings{padding:20px 16px;}
+}
+@media(max-width:380px){
+  #stats{grid-template-columns:repeat(2,1fr);}
+  .ep{width:22px;height:22px;font-size:.5rem;}
+  .badges{max-width:100px;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">
+      <h1>▶ BAYBAT MEDIA</h1>
+      <p>Smart Episode Tracker</p>
+    </div>
+    <div class="hdr-right">
+      <div class="pill"><div class="dot" id="dot"></div><span id="status-txt">Idle</span></div>
+      <button class="btn-g" id="settings-btn" onclick="showSettings()">⚙ Settings</button>
+      <button class="btn-g" onclick="toggleDebug()" id="debug-btn" style="display:none">Debug</button>
+      <button class="btn-p" id="scan-btn" onclick="startScan()" style="display:none">↻ Scan</button>
+    </div>
+  </header>
+
+  <div id="debug-panel"><div id="debug-lines"></div></div>
+
+  <!-- Settings / First-run screen -->
+  <div id="settings-screen">
+    <div id="settings">
+      <h2>⚙ Setup</h2>
+      <p class="sub">Enter your Jellyfin and TMDB credentials. These are saved in your browser only — never sent anywhere except directly to your own server and TMDB.</p>
+
+      <div class="field">
+        <label>Jellyfin Server URL</label>
+        <input type="url" id="cfg-jf-url" placeholder="https://movies.yourdomain.com" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <div class="hint">Your Jellyfin server address — must be accessible from your browser (CORS must allow this origin).</div>
+      </div>
+
+      <div class="field">
+        <label>Jellyfin API Key</label>
+        <input type="password" id="cfg-jf-key" placeholder="Your Jellyfin API key" autocomplete="off">
+        <div class="hint">Dashboard → API Keys → + (create one if none exists).</div>
+      </div>
+
+      <div class="field">
+        <label>TMDB Read Access Token</label>
+        <input type="password" id="cfg-tmdb" placeholder="eyJhbGci..." autocomplete="off">
+        <div class="hint">themoviedb.org → Settings → API → API Read Access Token (Bearer token, starts with eyJ). Free account, no credit card needed.</div>
+      </div>
+
+      <div class="settings-actions">
+        <button class="btn-p" onclick="saveSettings()">Save & Start</button>
+        <button class="btn-g" id="cancel-settings-btn" onclick="cancelSettings()" style="display:none">Cancel</button>
+      </div>
+      <div class="settings-saved" id="settings-saved">✓ Saved!</div>
+    </div>
+  </div>
+
+  <!-- Idle -->
+  <div id="idle" style="display:none">
+    <div class="icon">📡</div>
+    <h2>Ready to scan</h2>
+    <p>Checks Jellyfin + TMDB to find gaps<br>and newly released episodes.</p>
+    <button class="btn-p" onclick="startScan()">Start Scan</button>
+  </div>
+
+  <!-- Loading -->
+  <div id="loading" style="display:none">
+    <div class="spinner"></div>
+    <div class="prog-wrap"><div class="prog-fill" id="prog" style="width:0%"></div></div>
+    <div class="log-msg" id="log-msg">Starting...</div>
+  </div>
+
+  <!-- Error -->
+  <div id="error-wrap" style="display:none"></div>
+
+  <!-- Results -->
+  <div id="results" style="display:none">
+    <div id="stats">
+      <div class="stat"><div class="lbl">Shows</div><div class="val" style="color:var(--accent)" id="s-total">0</div></div>
+      <div class="stat"><div class="lbl">New Eps</div><div class="val" style="color:var(--new)" id="s-new">0</div></div>
+      <div class="stat"><div class="lbl">Gaps</div><div class="val" style="color:var(--warn)" id="s-gaps">0</div></div>
+      <div class="stat"><div class="lbl">Not DL</div><div class="val" style="color:var(--red)" id="s-old">0</div></div>
+      <div class="stat"><div class="lbl">OK</div><div class="val" style="color:var(--good)" id="s-ok">0</div></div>
+      <div class="stat"><div class="lbl">Airing</div><div class="val" style="color:var(--accent)" id="s-airing">0</div></div>
+    </div>
+
+    <div id="filters">
+      <button class="flt active" onclick="setFilter('all',this)">All</button>
+      <button class="flt" id="flt-new" onclick="setFilter('new',this)">★ New</button>
+      <button class="flt" onclick="setFilter('gaps',this)">⚠ Gaps</button>
+      <button class="flt" onclick="setFilter('old',this)">✗ Not DL</button>
+      <button class="flt" onclick="setFilter('airing',this)">◉ Airing</button>
+      <button class="flt" onclick="setFilter('ok',this)">✓ OK</button>
+      <input type="search" id="search" placeholder="Search shows..." oninput="render()">
+    </div>
+
+    <div class="legend">
+      <div class="leg-section">Episode cells</div>
+      <div class="leg"><div class="leg-dot" style="background:rgba(57,255,106,.2);border:1px solid rgba(57,255,106,.5)"></div><span style="color:var(--good)">Downloaded</span></div>
+      <div class="leg"><div class="leg-dot" style="background:rgba(191,95,255,.2);border:1px solid rgba(191,95,255,.5)"></div><span style="color:var(--new)">★ New (&lt;45 days)</span></div>
+      <div class="leg"><div class="leg-dot" style="background:rgba(255,204,0,.2);border:1px solid rgba(255,204,0,.5)"></div><span style="color:var(--warn)">⚠ Gap</span></div>
+      <div class="leg"><div class="leg-dot" style="background:rgba(255,61,90,.2);border:1px solid rgba(255,61,90,.5)"></div><span style="color:var(--red)">✗ Not downloaded</span></div>
+      <div class="leg"><div class="leg-dot" style="background:rgba(100,100,130,.1);border:1px solid #2a2a35"></div><span style="color:var(--muted)">Not yet aired</span></div>
+      <div class="leg-section">Left border stripe</div>
+      <div class="leg"><div class="leg-stripe" style="background:var(--new)"></div><span style="color:var(--new)">New available</span></div>
+      <div class="leg"><div class="leg-stripe" style="background:var(--warn)"></div><span style="color:var(--warn)">Has gaps</span></div>
+      <div class="leg"><div class="leg-stripe" style="background:var(--red)"></div><span style="color:var(--red)">Undownloaded seasons</span></div>
+      <div class="leg"><div class="leg-stripe" style="background:linear-gradient(to bottom,var(--warn) 50%,var(--red) 50%)"></div><span style="color:var(--muted)">Multiple (striped)</span></div>
+      <div class="leg"><div class="leg-stripe" style="background:var(--good)"></div><span style="color:var(--good)">Complete</span></div>
+    </div>
+
+    <div id="list"></div>
+    <div class="attribution">Episode data from TMDB — not endorsed or certified by TMDB.</div>
+  </div>
+
+</div>
+<script>
+// ── Config (stored in localStorage, never hardcoded) ──
+const CFG_KEY = 'baybat_tracker_cfg';
+
+function loadConfig() {
+  try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch { return {}; }
+}
+
+function saveConfig(cfg) {
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+}
+
+let CFG = loadConfig();
+let JF = '', JF_KEY = '', TMDB_TOKEN = '';
+let JF_H = {}, TMDB_H = {};
+
+function applyConfig() {
+  JF         = (CFG.jfUrl || '').replace(/\/$/, '');
+  JF_KEY     = CFG.jfKey || '';
+  TMDB_TOKEN = CFG.tmdbToken || '';
+  JF_H       = { 'X-Emby-Token': JF_KEY };
+  TMDB_H     = { 'Authorization': `Bearer ${TMDB_TOKEN}`, 'accept': 'application/json' };
+}
+
+function isConfigured() {
+  return !!(CFG.jfUrl && CFG.jfKey && CFG.tmdbToken);
+}
+
+// ── Settings UI ──
+function showSettings() {
+  const cfg = loadConfig();
+  document.getElementById('cfg-jf-url').value  = cfg.jfUrl || '';
+  document.getElementById('cfg-jf-key').value  = cfg.jfKey || '';
+  document.getElementById('cfg-tmdb').value     = cfg.tmdbToken || '';
+  document.getElementById('settings-screen').style.display = 'block';
+  document.getElementById('idle').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('cancel-settings-btn').style.display = isConfigured() ? '' : 'none';
+  document.getElementById('settings-saved').style.display = 'none';
+}
+
+function cancelSettings() {
+  document.getElementById('settings-screen').style.display = 'none';
+  document.getElementById('idle').style.display = isConfigured() ? 'block' : 'none';
+}
+
+function saveSettings() {
+  const url   = document.getElementById('cfg-jf-url').value.trim();
+  const key   = document.getElementById('cfg-jf-key').value.trim();
+  const tmdb  = document.getElementById('cfg-tmdb').value.trim();
+  if (!url || !key || !tmdb) { alert('Please fill in all fields.'); return; }
+  CFG = { jfUrl: url, jfKey: key, tmdbToken: tmdb };
+  saveConfig(CFG);
+  applyConfig();
+  document.getElementById('settings-saved').style.display = 'block';
+  setTimeout(() => {
+    document.getElementById('settings-screen').style.display = 'none';
+    document.getElementById('idle').style.display = 'none';
+    document.getElementById('scan-btn').style.display = '';
+    document.getElementById('debug-btn').style.display = '';
+    startScan();
+  }, 600);
+}
+
+// ── State ──
+let allShows = [];
+let activeFilter = 'all';
+let debugLines = [];
+const today = new Date(); today.setHours(0,0,0,0);
+
+function dbg(msg) {
+  debugLines.push(msg);
+  const el = document.getElementById('debug-lines');
+  if (el) { el.innerHTML = debugLines.slice(-100).map(l=>`<div class="dbg-line">${l}</div>`).join(''); el.scrollTop=el.scrollHeight; }
+}
+function log(msg) { const el=document.getElementById('log-msg'); if(el) el.textContent=msg; dbg(msg); }
+function prog(p)  { document.getElementById('prog').style.width = p+'%'; }
+function toggleDebug() { document.getElementById('debug-panel').classList.toggle('show'); }
+
+// ── API helpers ──
+async function jf(path) {
+  const r = await fetch(JF+path, {headers: JF_H});
+  if (!r.ok) throw new Error(`Jellyfin ${r.status} — ${path.slice(0,60)}`);
+  return r.json();
+}
+
+async function tmdbRaw(path) {
+  try {
+    const r = await fetch('https://api.themoviedb.org/3'+path, {headers: TMDB_H});
+    if (!r.ok) return null;
+    return r.json();
+  } catch { return null; }
+}
+
+// Rate-limited TMDB queue (40 req/10s limit)
+const tmdbQueue = []; let tmdbRunning = 0;
+function tmdbFetch(path) {
+  return new Promise(resolve => { tmdbQueue.push({path, resolve}); drainTMDB(); });
+}
+async function drainTMDB() {
+  if (tmdbRunning >= 4 || tmdbQueue.length === 0) return;
+  tmdbRunning++;
+  const {path, resolve} = tmdbQueue.shift();
+  try { resolve(await tmdbRaw(path)); } catch { resolve(null); }
+  tmdbRunning--;
+  await new Promise(r => setTimeout(r, 80));
+  drainTMDB();
+}
+
+// ── Main scan ──
+async function startScan() {
+  if (!isConfigured()) { showSettings(); return; }
+  applyConfig();
+
+  // Hide everything, show loading
+  ['idle','error-wrap','results','settings-screen'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('scan-btn').disabled = true;
+  document.getElementById('dot').className = 'dot';
+  document.getElementById('status-txt').textContent = 'Scanning...';
+  debugLines = []; allShows = [];
+  prog(0);
+
+  try {
+    log('Authenticating with Jellyfin...');
+    const users = await jf('/Users');
+    if (!users?.length) throw new Error('No users found. Check your API key.');
+    const uid = users[0].Id;
+    dbg(`User: ${users[0].Name}`);
+    prog(5);
+
+    log('Fetching TV library...');
+    const seriesData = await jf(`/Users/${uid}/Items?IncludeItemTypes=Series&Recursive=true&Fields=ProviderIds,Status,ImageTags&Limit=500&SortBy=SortName&SortOrder=Ascending`);
+    const series = seriesData.Items || [];
+    dbg(`Found ${series.length} shows`);
+    prog(8);
+
+    for (let i = 0; i < series.length; i++) {
+      const show = series[i];
+      prog(8 + Math.round((i / series.length) * 88));
+      log(`[${i+1}/${series.length}] ${show.Name}`);
+
+      const tmdbId = show.ProviderIds?.Tmdb || show.ProviderIds?.tmdb || null;
+
+      // ── Jellyfin: what's on disk ──
+      let seasonsOnDisk = {};
+      let totalHave = 0;
+
+      try {
+        const seasonsRes = await jf(`/Shows/${show.Id}/Seasons?userId=${uid}`);
+        const seasons = (seasonsRes.Items || []).filter(s => s.IndexNumber > 0);
+        for (const season of seasons) {
+          const epsRes = await jf(`/Shows/${show.Id}/Episodes?seasonId=${season.Id}&userId=${uid}&Fields=IndexNumber,Name&IsMissing=false`);
+          const eps = epsRes.Items || [];
+          dbg(`  S${season.IndexNumber} raw: [${eps.map(e=>e.IndexNumber).filter(Boolean).join(',')}]`);
+          const nums = new Set(eps.map(e=>e.IndexNumber).filter(n=>n>0));
+          if (nums.size > 0) { seasonsOnDisk[season.IndexNumber] = nums; totalHave += nums.size; }
+        }
+      } catch(e) { dbg(`  JF error: ${e.message}`); }
+
+      // weHaveShow: true if any episode from this show is on disk
+      const weHaveShow = Object.values(seasonsOnDisk).some(s => s.size > 0);
+
+      // ── TMDB: authoritative episode list ──
+      let tmdbShowData = null;
+      let tmdbSeasons  = {};
+      let newEpisodes  = [];
+      let totalGaps    = 0;
+      let seasonData   = [];
+
+      if (tmdbId) {
+        tmdbShowData = await tmdbFetch(`/tv/${tmdbId}`);
+        if (tmdbShowData?.seasons) {
+          const tmdbSeasonNums = tmdbShowData.seasons.filter(s=>s.season_number>0).map(s=>s.season_number);
+          const toFetch = new Set([...Object.keys(seasonsOnDisk).map(Number), ...tmdbSeasonNums]);
+          for (const sNum of toFetch) {
+            const sd = await tmdbFetch(`/tv/${tmdbId}/season/${sNum}`);
+            if (sd?.episodes) tmdbSeasons[sNum] = sd.episodes.map(e=>({num:e.episode_number,name:e.name,air_date:e.air_date||null}));
+          }
+        }
+      }
+
+      // ── Build per-season view ──
+      const allSeasonNums = new Set([...Object.keys(seasonsOnDisk).map(Number), ...Object.keys(tmdbSeasons).map(Number)]);
+
+      for (const sNum of [...allSeasonNums].sort((a,b)=>a-b)) {
+        const haveNums = seasonsOnDisk[sNum] || new Set();
+        const tmdbEps  = tmdbSeasons[sNum]   || [];
+        const NEW_DAYS = 45;
+        let epList = [];
+
+        if (tmdbEps.length > 0) {
+          for (const te of tmdbEps) {
+            const airDate = te.air_date ? new Date(te.air_date) : null;
+            if (airDate) airDate.setHours(0,0,0,0);
+            const aired    = airDate ? airDate <= today : false;
+            const hasIt    = haveNums.has(te.num);
+            const daysAgo  = airDate ? Math.floor((today - airDate) / 86400000) : 9999;
+            const isRecent = daysAgo <= NEW_DAYS;
+
+            let status;
+            if (hasIt)                        status = 'have';
+            else if (aired && isRecent && weHaveShow) status = 'newep';
+            else if (aired)                   status = 'oldmissing';
+            else                              status = 'future';
+
+            if (status === 'newep') newEpisodes.push({season:sNum, ep:te.num, name:te.name, air_date:te.air_date, daysAgo});
+            epList.push({num:te.num, status, name:te.name, air_date:te.air_date});
+          }
+        } else {
+          const nums = [...haveNums].sort((a,b)=>a-b);
+          if (nums.length > 0) {
+            const numSet = new Set(nums);
+            for (let ep = nums[0]; ep <= nums[nums.length-1]; ep++)
+              epList.push({num:ep, status:numSet.has(ep)?'have':'gapep', name:null, air_date:null});
+          }
+        }
+
+        // Gap detection — purely Jellyfin-based, between min/max you own
+        let sGaps = 0;
+        if (haveNums.size > 0) {
+          const haveArr = [...haveNums].sort((a,b)=>a-b);
+          const minHave = haveArr[0], maxHave = haveArr[haveArr.length-1];
+          for (let epNum = minHave; epNum <= maxHave; epNum++) {
+            if (!haveNums.has(epNum)) {
+              const existing = epList.find(e=>e.num===epNum);
+              if (existing) {
+                const ni = newEpisodes.findIndex(n=>n.season===sNum&&n.ep===epNum);
+                if (ni>=0) newEpisodes.splice(ni,1);
+                existing.status = 'gapep';
+              } else {
+                epList.push({num:epNum, status:'gapep', name:null, air_date:null});
+              }
+              sGaps++;
+            }
+          }
+          epList.sort((a,b)=>a.num-b.num);
+          totalGaps += sGaps;
+        }
+
+        if (epList.length === 0) continue;
+        const haveCount  = epList.filter(e=>e.status==='have').length;
+        const totalAired = epList.filter(e=>e.status!=='future').length;
+        const pct = totalAired > 0 ? Math.round((haveCount/totalAired)*100) : 100;
+        seasonData.push({num:sNum, epList, have:haveCount, totalAired, gaps:sGaps, pct});
+      }
+
+      const status   = tmdbShowData?.status || show.Status || 'Unknown';
+      const isAiring = ['Returning Series','In Production','Planned','Continuing'].includes(status);
+      const hasNew   = newEpisodes.length > 0;
+      const hasGaps  = totalGaps > 0;
+      if (hasNew) dbg(`  NEW: ${newEpisodes.length} ep(s)`);
+
+      allShows.push({
+        id: show.Id, name: show.Name, year: show.ProductionYear,
+        status, isAiring, tmdbId,
+        thumb: show.ImageTags?.Primary ? `${JF}/Items/${show.Id}/Images/Primary?maxHeight=120&api_key=${JF_KEY}` : null,
+        seasons: seasonData, newEpisodes, totalGaps, totalHave,
+        hasNew, hasGaps,
+        upToDate: !hasNew && !hasGaps && !seasonData.some(s=>s.epList.some(e=>e.status==='oldmissing')),
+      });
+    }
+
+    prog(100);
+    document.getElementById('dot').className = 'dot on';
+    document.getElementById('status-txt').textContent = JF.replace('https://','');
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('scan-btn').disabled = false;
+    document.getElementById('scan-btn').style.display = '';
+    document.getElementById('debug-btn').style.display = '';
+    updateStats(); render();
+    const nc = allShows.filter(s=>s.hasNew).length;
+    dbg(`Done — ${allShows.length} shows, ${nc} with new eps`);
+    if (nc > 0) document.getElementById('flt-new').classList.add('active-new');
+
+  } catch(err) {
+    dbg(`FATAL: ${err.message}`);
+    document.getElementById('dot').className = 'dot err';
+    document.getElementById('status-txt').textContent = 'Failed';
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('scan-btn').disabled = false;
+    document.getElementById('error-wrap').style.display = 'block';
+    document.getElementById('error-wrap').innerHTML = `
+      <div class="err-box"><strong>Connection Error</strong><br>${err.message}<br><br>
+      <small>Make sure your Jellyfin URL is correct and accessible from this browser.<br>
+      If you get a CORS error, you may need to enable CORS in Jellyfin's network settings.</small><br><br>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap;">
+        <button class="btn-g" onclick="startScan()">Retry</button>
+        <button class="btn-g" onclick="showSettings()">Settings</button>
+      </div></div>`;
+  }
+}
+
+function updateStats() {
+  document.getElementById('s-total').textContent  = allShows.length;
+  document.getElementById('s-new').textContent    = allShows.filter(s=>s.hasNew).length;
+  document.getElementById('s-gaps').textContent   = allShows.filter(s=>s.hasGaps).length;
+  document.getElementById('s-old').textContent    = allShows.filter(s=>s.seasons.some(se=>se.epList.some(e=>e.status==='oldmissing'))).length;
+  document.getElementById('s-ok').textContent     = allShows.filter(s=>s.upToDate).length;
+  document.getElementById('s-airing').textContent = allShows.filter(s=>s.isAiring).length;
+}
+
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.flt').forEach(b=>{ b.classList.remove('active','active-new'); });
+  btn.classList.add(f==='new'?'active-new':'active');
+  render();
+}
+
+function render() {
+  const search = (document.getElementById('search')?.value||'').toLowerCase();
+  const shows = allShows.filter(s => {
+    if (search && !s.name.toLowerCase().includes(search)) return false;
+    if (activeFilter==='new')   return s.hasNew;
+    if (activeFilter==='gaps')  return s.hasGaps;
+    if (activeFilter==='airing')return s.isAiring;
+    if (activeFilter==='old')   return s.seasons.some(se=>se.epList.some(e=>e.status==='oldmissing'));
+    if (activeFilter==='ok')    return s.upToDate;
+    return true;
+  }).sort((a,b) => {
+    const rank = s => s.hasNew?0:s.hasGaps?1:s.seasons.some(se=>se.epList.some(e=>e.status==='oldmissing'))?2:3;
+    const d = rank(a)-rank(b); if(d!==0) return d;
+    return a.name.localeCompare(b.name);
+  });
+
+  const list = document.getElementById('list');
+  if (!shows.length) { list.innerHTML='<div class="empty">No shows match this filter.</div>'; return; }
+
+  list.innerHTML = shows.map((show, i) => {
+    const hasOldSeason = show.seasons.some(s=>s.epList.some(e=>e.status==='oldmissing'));
+    const delay = Math.min(i*0.02, 0.4);
+
+    // Multi-color left stripe
+    const sc = [];
+    if (show.hasNew)  sc.push('#bf5fff');
+    if (show.hasGaps) sc.push('#ffcc00');
+    if (hasOldSeason) sc.push('#ff3d5a');
+    if (sc.length===0) sc.push(show.isAiring?'#39ff6a':'#1e1e26');
+    const seg = Math.floor(100/sc.length);
+    const stripe = sc.length===1 ? sc[0]
+      : 'linear-gradient(to bottom,'+sc.map((c,i)=>{
+          const s=i*seg, e=i===sc.length-1?100:(i+1)*seg;
+          return `${c} ${s}%,${c} ${e}%`;
+        }).join(',')+')';
+
+    // Badges
+    const hasOldMissing = show.seasons.some(s=>s.epList.some(e=>e.status==='oldmissing'));
+    const oldCount = show.seasons.reduce((a,s)=>a+s.epList.filter(e=>e.status==='oldmissing').length,0);
+    const badges = [
+      show.isAiring ? `<span class="badge airing">AIRING</span>` : `<span class="badge ended">ENDED</span>`,
+      show.hasNew   ? `<span class="badge newep">★ ${show.newEpisodes.length} new</span>` : '',
+      show.hasGaps  ? `<span class="badge gap">⚠ ${show.totalGaps} gap${show.totalGaps>1?'s':''}</span>` : '',
+      hasOldMissing ? `<span class="badge oldmiss">✗ ${oldCount}</span>` : '',
+      (!show.hasNew&&!show.hasGaps&&!hasOldMissing) ? `<span class="badge ok">✓</span>` : '',
+    ].join('');
+
+    const thumbHtml = show.thumb
+      ? `<img class="thumb" src="${show.thumb}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : `<div class="thumb-ph">▶</div>`;
+
+    // New banner
+    let newBanner = '';
+    if (show.hasNew) {
+      const bySeason = {};
+      for (const ne of show.newEpisodes) { if(!bySeason[ne.season]) bySeason[ne.season]=[]; bySeason[ne.season].push(ne); }
+      const rows = Object.entries(bySeason).map(([sNum,eps])=>
+        `<div class="new-ep-row">${eps.map(e=>`<span class="new-ep-chip">S${sNum}E${e.ep}${e.name?' — '+e.name:''}</span>`).join('')}</div>`
+      ).join('');
+      newBanner = `<div class="new-banner"><strong>★ ${show.newEpisodes.length} new episode${show.newEpisodes.length>1?'s':''} available</strong>${rows}</div>`;
+    }
+
+    // Seasons
+    const seasons = show.seasons.map(s => {
+      const hasNewInS = s.epList.some(e=>e.status==='newep');
+      const hasOldInS = s.epList.some(e=>e.status==='oldmissing');
+      const barColor  = hasNewInS?'var(--new)':s.gaps>0?'var(--warn)':hasOldInS?'var(--red)':'var(--good)';
+      const newInS = s.epList.filter(e=>e.status==='newep').length;
+      const oldInS = s.epList.filter(e=>e.status==='oldmissing').length;
+      const b2 = [
+        newInS>0 ? `<span class="badge newep" style="font-size:.5rem">★ ${newInS}</span>` : '',
+        s.gaps>0 ? `<span class="badge gap"   style="font-size:.5rem">⚠ ${s.gaps}</span>` : '',
+        oldInS>0 ? `<span class="badge oldmiss" style="font-size:.5rem">✗ ${oldInS}</span>` : '',
+        (newInS===0&&s.gaps===0&&oldInS===0) ? `<span style="font-size:.55rem;color:var(--good)">✓</span>` : '',
+      ].join('');
+      const cells = s.epList.map(ep => {
+        const ec = {have:'have',newep:'newep',gapep:'gapep',oldmissing:'oldmissing',future:'future'}[ep.status]||'future';
+        const tip = (ep.name?`E${ep.num}: ${ep.name}`:`E${ep.num}`)+(ep.air_date?' ('+ep.air_date+')':'');
+        return `<div class="ep ${ec}" title="${tip}">${ep.num}</div>`;
+      }).join('');
+      return `<div class="season">
+        <div class="s-hdr"><span class="s-name">S${s.num}</span><span>${s.have}/${s.totalAired} aired</span>${b2}</div>
+        <div class="ep-grid">${cells}</div>
+        <div class="s-bar"><div class="s-bar-fill" style="width:${s.pct}%;background:${barColor}"></div></div>
+      </div>`;
+    }).join('');
+
+    return `<div class="card" style="animation-delay:${delay}s" id="c-${show.id}">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:4px;background:${stripe};z-index:3;border-radius:3px 0 0 3px;"></div>
+      <div class="card-hdr" onclick="toggle('${show.id}')">
+        ${thumbHtml}
+        <div class="info">
+          <div class="name">${show.name}</div>
+          <div class="meta"><span>${show.year||'—'}</span><span>${show.seasons.length}S</span><span>${show.totalHave} eps</span></div>
+        </div>
+        <div class="badges">${badges}</div>
+        <div class="chevron">▼</div>
+      </div>
+      <div class="card-body">${newBanner}${seasons||'<div style="font-size:.66rem;color:var(--muted)">No episodes found.</div>'}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggle(id) { document.getElementById('c-'+id)?.classList.toggle('open'); }
+
+// ── Init ──
+(function init() {
+  if (isConfigured()) {
+    applyConfig();
+    document.getElementById('settings-screen').style.display = 'none';
+    document.getElementById('idle').style.display = 'block';
+    document.getElementById('scan-btn').style.display = '';
+    document.getElementById('debug-btn').style.display = '';
+  }
+})();
+</script>
+</body>
+</html>
